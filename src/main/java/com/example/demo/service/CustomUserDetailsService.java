@@ -24,7 +24,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         // Retourne l'utilisateur formaté pour Spring Security
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getUsername())
-                .password(user.getPassword()) // Doit être {noop}mdp en BDD
+                .password(user.getPassword()) // {noop}mdp en BDD
                 .roles("USER")
                 .build();
     }

@@ -10,8 +10,8 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories; // 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
-@Configuration
-@EnableWebSecurity
+@Configuration //annotation indique à Spring que cette classe est une source de configuration
+@EnableWebSecurity //Elle permet à votre classe de personnaliser les règles d'accès (qui peut voir quoi).
 public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
@@ -20,7 +20,7 @@ public class SecurityConfig {
         this.userDetailsService = userDetailsService;
     }
 
-    @Bean
+    @Bean //Elle dit à Spring : "Exécute cette méthode, prends l'objet qu'elle retourne, et garde-le dans ta boîte à outils (le Contexte)."
     public PasswordEncoder passwordEncoder() {
         // Cette usine permet de gérer plusieurs formats, dont le texte clair
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
@@ -47,3 +47,7 @@ public class SecurityConfig {
         return http.build();
     }
 }
+//La SecurityFilterChain est le composant le plus important de Spring Security.
+// On peut l'imaginer comme une chaîne de douaniers (des filtres)
+// postés à l'entrée de ton application.
+// Chaque requête qui arrive doit passer par ces filtres avant d'atteindre ton contrôleur.
