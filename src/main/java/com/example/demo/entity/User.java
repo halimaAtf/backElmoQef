@@ -12,7 +12,9 @@ public class User {
 
     @Column(unique = true)
     private String username;
-
+    // Dans ton fichier User.java existant, ajoute ces champs :
+    private String email;
+    private boolean isApproved = false; // Par défaut à false
     private String password;
 
     // getters & setters
@@ -23,4 +25,11 @@ public class User {
     public void setId(Long id) { this.id = id; }
     public void setUsername(String username) { this.username = username; }
     public void setPassword(String password) { this.password = password; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+    public boolean isApproved() { return isApproved; }
+    public void setApproved(boolean approved) { isApproved = approved; }
 }
+
+

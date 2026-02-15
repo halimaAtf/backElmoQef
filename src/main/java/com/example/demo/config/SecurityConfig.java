@@ -1,53 +1,82 @@
 package com.example.demo.config;
 
-// IMPORTS INDISPENSABLES
-import com.example.demo.service.CustomUserDetailsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories; // <-- L'IMPORT MANQUANT
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-@Configuration //annotation indique à Spring que cette classe est une source de configuration
-@EnableWebSecurity //Elle permet à votre classe de personnaliser les règles d'accès (qui peut voir quoi).
+import java.util.Arrays;
+
+@Configuration
+@EnableWebSecurity
 public class SecurityConfig {
-
-    private final CustomUserDetailsService userDetailsService;
-
-    public SecurityConfig(CustomUserDetailsService userDetailsService) {
-        this.userDetailsService = userDetailsService;
-    }
-
-    @Bean //Elle dit à Spring : "Exécute cette méthode, prends l'objet qu'elle retourne, et garde-le dans ta boîte à outils (le Contexte)."
-    public PasswordEncoder passwordEncoder() {
-        // Cette usine permet de gérer plusieurs formats, dont le texte clair
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
-    }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.disable()) // Désactive CSRF pour le développement
+                .cors(Customizer.withDefaults()) // Active la configuration CORS définie plus bas
+                .csrf(csrf -> csrf.disable())    // Désactivé pour permettre les appels API de React
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/login", "/error", "/images/**","/static/**", "/css/**").permitAll()
+                        // Accès public
+                        .requestMatchers("/", "/home", "/css/**", "/js/**", "/login").permitAll()
+
+                        // Routes d'administration (Approve/Reject)
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+
+                        // Routes prestataires
+                        .requestMatchers("/provider/**").hasRole("PROVIDER")
+
+                        // Tout le reste nécessite une authentification
                         .anyRequest().authenticated()
                 )
-                .formLogin(form -> form
-                        .loginPage("/login")
-                        .defaultSuccessUrl("/hello", true)
-                        .permitAll()
+                // Configuration pour le login via navigateur (OAuth2 Login)
+                .oauth2Login(oauth -> oauth
+                        .defaultSuccessUrl("/profile", true)
+                )
+                // Configuration pour les appels API de React (Resource Server / JWT)
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
                 )
                 .logout(logout -> logout
-                        .logoutSuccessUrl("/login?logout")
-                        .permitAll()
+                        .logoutSuccessUrl("/")
+                        .invalidateHttpSession(true)
+                        .clearAuthentication(true)
                 );
 
         return http.build();
     }
+
+    // Convertisseur pour lire les rôles "ADMIN" ou "PROVIDER" depuis le jeton Keycloak
+    @Bean
+    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtGrantedAuthoritiesConverter grantedAuthoritiesConverter = new JwtGrantedAuthoritiesConverter();
+        // Dans Keycloak, les rôles sont souvent dans "realm_access.roles"
+        grantedAuthoritiesConverter.setAuthoritiesClaimName("realm_access.roles");
+        grantedAuthoritiesConverter.setAuthorityPrefix("ROLE_");
+
+        JwtAuthenticationConverter jwtAuthenticationConverter = new JwtAuthenticationConverter();
+        jwtAuthenticationConverter.setJwtGrantedAuthoritiesConverter(grantedAuthoritiesConverter);
+        return jwtAuthenticationConverter;
+    }
+
+    // Configuration CORS pour autoriser ton Front-end React (Port 5173)
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(Arrays.asList("http://localhost:5173"));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
+        configuration.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
+    }
 }
-//La SecurityFilterChain est le composant le plus important de Spring Security.
-// On peut l'imaginer comme une chaîne de douaniers (des filtres)
-// postés à l'entrée de ton application.
-// Chaque requête qui arrive doit passer par ces filtres avant d'atteindre ton contrôleur.
